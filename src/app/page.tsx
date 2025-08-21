@@ -1,103 +1,202 @@
-import Image from "next/image";
+'use client';
+
+import { useState } from 'react';
+import JobInput from '@/components/JobInput';
+import ResumeUpload from '@/components/ResumeUpload';
+import ResumeAnalysisDisplay from '@/components/ResumeAnalysisDisplay';
+import PersonalInfoForm from '@/components/PersonalInfoForm';
+import ResumeDisplay from '@/components/ResumeDisplay';
+import DemoBanner from '@/components/DemoBanner';
+import { JobPosting, Resume, ResumeAnalysis } from '@/types';
+
+type Step = 'job-input' | 'resume-upload' | 'resume-analysis' | 'personal-info' | 'resume-display';
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const [currentStep, setCurrentStep] = useState<Step>('job-input');
+  const [jobPosting, setJobPosting] = useState<JobPosting | null>(null);
+  const [currentResume, setCurrentResume] = useState<Resume | null>(null);
+  const [resumeAnalysis, setResumeAnalysis] = useState<ResumeAnalysis | null>(null);
+  const [generatedResume, setGeneratedResume] = useState<Resume | null>(null);
+  const [explanation, setExplanation] = useState<string>('');
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+  const handleJobAnalyzed = (job: JobPosting) => {
+    setJobPosting(job);
+    setCurrentStep('resume-upload');
+  };
+
+  const handleResumeUploaded = async (resumeData: any) => {
+    // Converter dados do upload para formato Resume
+    const resume: Resume = {
+      personalInfo: resumeData.resume.personalInfo || {
+        name: '',
+        email: '',
+        phone: '',
+      },
+      experience: resumeData.resume.experience || [],
+      education: resumeData.resume.education || [],
+      skills: resumeData.resume.skills || [],
+      summary: resumeData.resume.summary,
+    };
+
+    setCurrentResume(resume);
+
+    // Analisar currículo com a vaga
+    try {
+      const response = await fetch('/api/analyze-resume', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          resume,
+          jobPosting,
+        }),
+      });
+
+      const result = await response.json();
+      if (response.ok) {
+        setResumeAnalysis(result.data);
+        setCurrentStep('resume-analysis');
+      }
+    } catch (error) {
+      console.error('Erro ao analisar currículo:', error);
+    }
+  };
+
+  const handleSkipUpload = () => {
+    setCurrentStep('personal-info');
+  };
+
+  const handleGenerateNew = () => {
+    setCurrentStep('personal-info');
+  };
+
+  const handleEditCurrent = () => {
+    // Por enquanto, redireciona para gerar novo
+    setCurrentStep('personal-info');
+  };
+
+  const handleInfoSubmitted = (data: { resume: Resume; explanation: string }) => {
+    setGeneratedResume(data.resume);
+    setExplanation(data.explanation);
+    setCurrentStep('resume-display');
+  };
+
+  const handleStartOver = () => {
+    setCurrentStep('job-input');
+    setJobPosting(null);
+    setCurrentResume(null);
+    setResumeAnalysis(null);
+    setGeneratedResume(null);
+    setExplanation('');
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* Demo Banner */}
+      <DemoBanner />
+      
+      {/* Header */}
+      <header className="bg-white shadow-sm border-b border-gray-100">
+        <div className="max-w-6xl mx-auto px-4 py-6">
+          <div className="flex items-center justify-between">
+            <h1 className="text-2xl font-bold text-gray-800">
+              Resumize
+            </h1>
+            <div className="text-sm text-gray-600">
+              Currículos inteligentes com IA
+            </div>
+          </div>
         </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="max-w-6xl mx-auto px-4 py-8 space-y-8">
+        {/* Progress Indicator */}
+        <div className="flex justify-center mb-8">
+          <div className="flex items-center space-x-4">
+            {[
+              { step: 'job-input', label: 'Vaga', number: 1 },
+              { step: 'resume-upload', label: 'Currículo', number: 2 },
+              { step: 'personal-info', label: 'Informações', number: 3 },
+              { step: 'resume-display', label: 'Resultado', number: 4 },
+            ].map((item, index) => {
+              const isActive = currentStep === item.step || 
+                (currentStep === 'resume-analysis' && item.step === 'resume-upload');
+              const isCompleted = 
+                (currentStep === 'resume-upload' && item.step === 'job-input') ||
+                (currentStep === 'resume-analysis' && ['job-input', 'resume-upload'].includes(item.step as string)) ||
+                (currentStep === 'personal-info' && ['job-input', 'resume-upload'].includes(item.step as string)) ||
+                (currentStep === 'resume-display' && ['job-input', 'resume-upload', 'personal-info'].includes(item.step as string));
+
+              return (
+                <div key={item.step} className="flex items-center">
+                  <div
+                    className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
+                      isCompleted
+                        ? 'bg-green-600 text-white'
+                        : isActive
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-gray-200 text-gray-600'
+                    }`}
+                  >
+                    {isCompleted ? '✓' : item.number}
+                  </div>
+                  <span
+                    className={`ml-2 text-sm font-medium ${
+                      isActive ? 'text-blue-600' : isCompleted ? 'text-green-600' : 'text-gray-500'
+                    }`}
+                  >
+                    {item.label}
+                  </span>
+                  {index < 3 && (
+                    <div
+                      className={`w-8 h-0.5 mx-4 ${
+                        isCompleted ? 'bg-green-600' : 'bg-gray-200'
+                      }`}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Step Content */}
+        {currentStep === 'job-input' && (
+          <JobInput onJobAnalyzed={handleJobAnalyzed} />
+        )}
+
+        {currentStep === 'resume-upload' && (
+          <ResumeUpload
+            onResumeUploaded={handleResumeUploaded}
+            onSkipUpload={handleSkipUpload}
+          />
+        )}
+
+        {currentStep === 'resume-analysis' && resumeAnalysis && (
+          <ResumeAnalysisDisplay
+            analysis={resumeAnalysis}
+            onGenerateNew={handleGenerateNew}
+            onEditCurrent={handleEditCurrent}
+          />
+        )}
+
+        {currentStep === 'personal-info' && (
+          <PersonalInfoForm
+            onInfoSubmitted={handleInfoSubmitted}
+            jobPosting={jobPosting}
+          />
+        )}
+
+        {currentStep === 'resume-display' && generatedResume && (
+          <ResumeDisplay
+            resume={generatedResume}
+            explanation={explanation}
+            onStartOver={handleStartOver}
+          />
+        )}
       </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
     </div>
   );
 }
